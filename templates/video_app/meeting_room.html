@@ -1,0 +1,617 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ meeting.title }} - SignSpeak Meet{% endblock %}
+
+{% block extra_css %}
+<style>
+    .meeting-layout {
+        height: 100vh;
+        background: #1a1a1a;
+    }
+    
+    .video-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 10px;
+        padding: 10px;
+        height: calc(100vh - 120px);
+        overflow-y: auto;
+    }
+    
+    .video-item {
+        position: relative;
+        background: #000;
+        border-radius: 10px;
+        overflow: hidden;
+        aspect-ratio: 16/9;
+    }
+    
+    .video-item.local {
+        border: 3px solid var(--primary-color);
+    }
+    
+    .meeting-controls {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0,0,0,0.8);
+        backdrop-filter: blur(10px);
+        border-radius: 50px;
+        padding: 10px 20px;
+        z-index: 1000;
+    }
+    
+    .sidebar {
+        background: #2d2d2d;
+        border-left: 1px solid #444;
+        height: 100vh;
+        overflow-y: auto;
+    }
+    
+    .chat-container {
+        height: calc(100vh - 200px);
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 15px;
+        background: #1a1a1a;
+    }
+    
+    .participants-list {
+        max-height: calc(100vh - 150px);
+        overflow-y: auto;
+    }
+    
+    .pending-request {
+        border-left: 3px solid #ffc107;
+        background: rgba(255, 193, 7, 0.1);
+    }
+    
+    .new-request-indicator {
+        animation: pulse 2s infinite;
+    }
+    
+    .control-btn {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        border: none;
+        margin: 0 10px;
+        font-size: 1.3rem;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .control-btn:hover {
+        transform: scale(1.1);
+    }
+    
+    .control-btn.primary {
+        background: var(--primary-color);
+        color: white;
+    }
+    
+    .control-btn.danger {
+        background: var(--danger-color);
+        color: white;
+    }
+    
+    .control-btn.success {
+        background: var(--secondary-color);
+        color: white;
+    }
+    
+    .control-btn.secondary {
+        background: var(--gray-color);
+        color: white;
+    }
+    
+    .control-btn.warning {
+        background: var(--warning-color);
+        color: white;
+    }
+    
+    .control-btn.outline-success {
+        background: transparent;
+        border: 2px solid var(--secondary-color);
+        color: var(--secondary-color);
+    }
+    
+    @keyframes pulse {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+        100% { transform: scale(1); }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="meeting-layout">
+    <div class="row g-0 h-100">
+        <!-- Main Video Area -->
+        <div class="col-12 col-lg-9">
+            <!-- Meeting Header -->
+            <div class="bg-dark text-white py-2 px-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-0">
+                        <i class="fas fa-video me-2"></i>{{ meeting.title }}
+                    </h5>
+                    <small>Room ID: <code>{{ meeting.room_id }}</code> • Host: {{ meeting.host.email }}</small>
+                </div>
+                <div class="d-flex align-items-center">
+                    <span class="badge bg-success me-3" id="meetingTimer">00:00</span>
+                    <span class="badge bg-info me-3" id="participantCount">
+                        {{ meeting.participants.count }} participant{{ meeting.participants.count|pluralize }}
+                    </span>
+                    {% if meeting.host == user and pending_requests.count > 0 %}
+                    <span class="badge bg-warning me-3 new-request-indicator" id="requestCount">
+                        {{ pending_requests.count }} request{{ pending_requests.count|pluralize }}
+                    </span>
+                    {% endif %}
+                    <button class="btn btn-sm btn-outline-light me-2" onclick="copyRoomId()" title="Copy Room ID">
+                        <i class="fas fa-copy"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Video Grid -->
+            <div class="video-grid" id="videoGrid">
+                <!-- Local Video -->
+                <div class="video-item local">
+                    <video id="localVideo" autoplay muted playsinline class="video-element"></video>
+                    <div class="video-overlay">
+                        <i class="fas fa-user me-1"></i>You ({% if meeting.host == user %}Host{% else %}Participant{% endif %})
+                    </div>
+                </div>
+                
+                <!-- Sample remote participant (static for demo) -->
+                <div class="video-item">
+                    <div class="video-element" style="background: #333; display: flex; align-items: center; justify-content: center; color: white;">
+                        <div class="text-center">
+                            <i class="fas fa-user fa-3x mb-2"></i>
+                            <div>Waiting for participants...</div>
+                        </div>
+                    </div>
+                    <div class="video-overlay">
+                        <i class="fas fa-user me-1"></i>Participant 1
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="meeting-controls">
+                <div class="d-flex justify-content-center align-items-center">
+                    <button id="audioBtn" class="control-btn secondary" onclick="toggleAudio()" title="Toggle Microphone">
+                        <i class="fas fa-microphone"></i>
+                    </button>
+                    
+                    <button id="videoBtn" class="control-btn secondary" onclick="toggleVideo()" title="Toggle Camera">
+                        <i class="fas fa-video"></i>
+                    </button>
+                    
+                    <button class="control-btn success" onclick="shareScreen()" title="Share Screen">
+                        <i class="fas fa-desktop"></i>
+                    </button>
+                    
+                    <button id="signLanguageBtn" class="control-btn outline-success" onclick="toggleSignLanguage()" title="Sign Language Detection">
+                        <i class="fas fa-hands"></i>
+                    </button>
+                    
+                    <button class="control-btn warning" onclick="startRecording()" title="Start Recording">
+                        <i class="fas fa-record-vinyl"></i>
+                    </button>
+                    
+                    <button class="control-btn danger" onclick="leaveMeeting()" title="Leave Meeting">
+                        <i class="fas fa-phone-slash"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-12 col-lg-3 sidebar">
+            <div class="h-100 d-flex flex-column">
+                <!-- Tabs -->
+                <ul class="nav nav-tabs" id="meetingTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="chat-tab" data-bs-toggle="tab" data-bs-target="#chat" type="button">
+                            <i class="fas fa-comments"></i> Chat
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="participants-tab" data-bs-toggle="tab" data-bs-target="#participants" type="button">
+                            <i class="fas fa-users"></i> Participants
+                            {% if meeting.host == user and pending_requests.count > 0 %}
+                            <span class="badge bg-warning ms-1">{{ pending_requests.count }}</span>
+                            {% endif %}
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="sign-tab" data-bs-toggle="tab" data-bs-target="#sign" type="button">
+                            <i class="fas fa-hands"></i> Sign Language
+                        </button>
+                    </li>
+                </ul>
+
+                <!-- Tab Content -->
+                <div class="tab-content flex-grow-1 d-flex flex-column">
+                    <!-- Chat Tab -->
+                    <div class="tab-pane fade show active h-100" id="chat" role="tabpanel">
+                        <div class="chat-container">
+                            <div class="chat-messages" id="chatMessages">
+                                <div class="chat-message system">
+                                    <div class="fw-bold">System</div>
+                                    <div>Welcome to the meeting! Sign language detection is active.</div>
+                                    <small class="opacity-75">Just now</small>
+                                </div>
+                            </div>
+                            <div class="p-3 border-top">
+                                <div class="input-group">
+                                    <input type="text" class="form-control" id="chatInput" placeholder="Type a message...">
+                                    <button class="btn btn-primary" onclick="sendMessage()">
+                                        <i class="fas fa-paper-plane"></i>
+                                    </button>
+                                </div>
+                                <div class="mt-2">
+                                    <small class="text-muted">
+                                        <i class="fas fa-info-circle"></i>
+                                        Messages are automatically translated
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Participants Tab -->
+                    <div class="tab-pane fade" id="participants" role="tabpanel">
+                        <div class="participants-list p-3">
+                            <!-- Current Participants -->
+                            <h6 class="text-muted mb-3">Current Participants</h6>
+                            <div class="participant-item">
+                                <div class="participant-avatar bg-primary">
+                                    {{ meeting.host.email|first|upper }}
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="fw-bold">{{ meeting.host.email }}</div>
+                                    <small class="text-muted">Host</small>
+                                </div>
+                                <span class="badge bg-success">
+                                    <i class="fas fa-microphone"></i>
+                                </span>
+                            </div>
+                            
+                            {% for participant in meeting.participants.all %}
+                                {% if participant.status == 'approved' and participant.user != meeting.host %}
+                                <div class="participant-item">
+                                    <div class="participant-avatar bg-success">
+                                        {{ participant.user.email|first|upper }}
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <div class="fw-bold">{{ participant.user.email }}</div>
+                                        <small class="text-muted">Participant</small>
+                                    </div>
+                                    <span class="badge bg-success">
+                                        <i class="fas fa-microphone"></i>
+                                    </span>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            <!-- Pending Requests (Only visible to host) -->
+                            {% if meeting.host == user and pending_requests %}
+                            <div class="mt-4">
+                                <h6 class="text-warning mb-3">
+                                    <i class="fas fa-clock me-1"></i>Pending Requests
+                                    <span class="badge bg-warning">{{ pending_requests.count }}</span>
+                                </h6>
+                                <div id="pendingRequestsContainer">
+                                    {% for request in pending_requests %}
+                                    <div class="participant-item pending-request" id="request-{{ request.id }}">
+                                        <div class="participant-avatar bg-warning">
+                                            {{ request.user.email|first|upper }}
+                                        </div>
+                                        <div class="flex-grow-1">
+                                            <div class="fw-bold">{{ request.user.email }}</div>
+                                            <small class="text-muted">Waiting approval</small>
+                                            <br>
+                                            <small class="text-muted">
+                                                <i class="fas fa-clock me-1"></i>
+                                                {{ request.requested_at|timesince }} ago
+                                            </small>
+                                        </div>
+                                        <div class="btn-group">
+                                            <button type="button" onclick="handleRequest({{ request.id }}, 'approve')" class="btn btn-success btn-sm" title="Approve">
+                                                <i class="fas fa-check"></i>
+                                            </button>
+                                            <button type="button" onclick="handleRequest({{ request.id }}, 'reject')" class="btn btn-danger btn-sm" title="Reject">
+                                                <i class="fas fa-times"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Sign Language Tab -->
+                    <div class="tab-pane fade" id="sign" role="tabpanel">
+                        <div class="p-3">
+                            <div class="sign-language-area mb-3">
+                                <i class="fas fa-video fa-3x text-muted mb-3"></i>
+                                <p class="text-muted">Sign language detection camera feed</p>
+                                <div class="alert alert-info small">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Position your hands clearly in the camera view
+                                </div>
+                            </div>
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="fas fa-language me-2"></i>Translation Output</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div id="signOutput" class="text-muted">
+                                        <em>Sign language detection is ready. Click the hands button to start.</em>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Real-time request checking for meeting room
+    let meetingRequestInterval;
+    
+    function startMeetingRealTimeUpdates() {
+        {% if meeting.host == user %}
+        meetingRequestInterval = setInterval(checkMeetingPendingRequests, 3000);
+        console.log('🔄 Meeting real-time updates started');
+        {% endif %}
+    }
+    
+    function stopMeetingRealTimeUpdates() {
+        if (meetingRequestInterval) {
+            clearInterval(meetingRequestInterval);
+            console.log('⏹️ Meeting real-time updates stopped');
+        }
+    }
+    
+    async function checkMeetingPendingRequests() {
+        try {
+            const response = await fetch(`/video/get-pending-requests/{{ meeting.room_id }}/`);
+            if (!response.ok) throw new Error('Network response was not ok');
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                // Update request count badge
+                const requestCount = document.getElementById('requestCount');
+                const participantTabBadge = document.querySelector('#participants-tab .badge');
+                
+                if (data.pending_count > 0) {
+                    if (requestCount) {
+                        requestCount.textContent = data.pending_count;
+                        requestCount.style.display = 'inline';
+                    }
+                    if (participantTabBadge) {
+                        participantTabBadge.textContent = data.pending_count;
+                        participantTabBadge.style.display = 'inline';
+                    }
+                    
+                    // Update requests list
+                    updateMeetingRequestsList(data.requests);
+                    
+                    // Show notification for new requests
+                    if (data.new_requests_count > 0) {
+                        showMeetingRequestNotification(data.new_requests_count);
+                    }
+                } else {
+                    if (requestCount) requestCount.style.display = 'none';
+                    if (participantTabBadge) participantTabBadge.style.display = 'none';
+                    
+                    // Hide requests container if no requests
+                    const requestsContainer = document.getElementById('pendingRequestsContainer');
+                    if (requestsContainer) {
+                        requestsContainer.innerHTML = '<p class="text-muted text-center">No pending requests</p>';
+                    }
+                }
+            }
+        } catch (error) {
+            console.error('Error checking meeting requests:', error);
+        }
+    }
+    
+    function updateMeetingRequestsList(requests) {
+        const container = document.getElementById('pendingRequestsContainer');
+        if (!container) return;
+        
+        container.innerHTML = '';
+        
+        requests.forEach(request => {
+            const timeAgo = getTimeAgo(new Date(request.requested_at));
+            
+            const requestHTML = `
+                <div class="participant-item pending-request new-request" id="request-${request.id}">
+                    <div class="participant-avatar bg-warning">
+                        ${request.user_email.charAt(0).toUpperCase()}
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="fw-bold">${request.user_email}</div>
+                        <small class="text-muted">Waiting approval</small>
+                        <br>
+                        <small class="text-muted">
+                            <i class="fas fa-clock me-1"></i>
+                            ${timeAgo}
+                        </small>
+                    </div>
+                    <div class="btn-group">
+                        <button type="button" onclick="handleRequest(${request.id}, 'approve')" class="btn btn-success btn-sm" title="Approve">
+                            <i class="fas fa-check"></i>
+                        </button>
+                        <button type="button" onclick="handleRequest(${request.id}, 'reject')" class="btn btn-danger btn-sm" title="Reject">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            container.innerHTML += requestHTML;
+        });
+    }
+    
+    function showMeetingRequestNotification(count) {
+        if (typeof signSpeakApp !== 'undefined') {
+            signSpeakApp.showNotification(
+                `New join request${count > 1 ? 's' : ''} waiting for approval!`, 
+                'info'
+            );
+        }
+        
+        // Pulse animation for request count
+        const requestCount = document.getElementById('requestCount');
+        if (requestCount) {
+            requestCount.classList.add('pulse-animation');
+            setTimeout(() => {
+                requestCount.classList.remove('pulse-animation');
+            }, 2000);
+        }
+    }
+    
+    async function handleRequest(requestId, action) {
+        try {
+            const csrfToken = getCSRFToken();
+            const response = await fetch(`/video/handle-request/${requestId}/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': csrfToken
+                },
+                body: `action=${action}`
+            });
+            
+            if (response.ok) {
+                // Remove the request from UI
+                const requestElement = document.getElementById(`request-${requestId}`);
+                if (requestElement) {
+                    requestElement.remove();
+                }
+                
+                // Show success message
+                if (typeof signSpeakApp !== 'undefined') {
+                    const actionText = action === 'approve' ? 'approved' : 'rejected';
+                    signSpeakApp.showNotification(`Request ${actionText} successfully!`, 'success');
+                }
+                
+                // Update counts
+                checkMeetingPendingRequests();
+            } else {
+                throw new Error('Request failed');
+            }
+        } catch (error) {
+            console.error('Error handling request:', error);
+            if (typeof signSpeakApp !== 'undefined') {
+                signSpeakApp.showNotification('Error processing request', 'error');
+            }
+        }
+    }
+    
+    function getCSRFToken() {
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
+        return csrfToken ? csrfToken.value : '';
+    }
+    
+    function getTimeAgo(date) {
+        const now = new Date();
+        const diffInSeconds = Math.floor((now - date) / 1000);
+        
+        if (diffInSeconds < 60) return 'Just now';
+        if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)} minutes ago`;
+        if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)} hours ago`;
+        return `${Math.floor(diffInSeconds / 86400)} days ago`;
+    }
+    
+    // Initialize the meeting when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        const roomId = '{{ meeting.room_id }}';
+        if (typeof signSpeakApp !== 'undefined') {
+            signSpeakApp.initializeMeeting(roomId);
+        }
+        
+        // Start real-time updates for requests (only for host)
+        startMeetingRealTimeUpdates();
+        
+        // Add some sample participants for demo
+        setTimeout(() => {
+            if (typeof signSpeakApp !== 'undefined') {
+                signSpeakApp.displayMessage('System', 'Meeting room ready with real-time request monitoring', 'system');
+            }
+        }, 1000);
+    });
+    
+    function updateParticipantCount(count) {
+        const countElement = document.getElementById('participantCount');
+        if (countElement) {
+            countElement.textContent = count + ' participant' + (count !== 1 ? 's' : '');
+        }
+    }
+
+    function startRecording() {
+        if (typeof signSpeakApp !== 'undefined') {
+            signSpeakApp.showNotification('Recording started successfully', 'success');
+        }
+    }
+
+    // Make functions global for onclick attributes
+    window.toggleVideo = function() {
+        if (typeof signSpeakApp !== 'undefined') signSpeakApp.toggleVideo();
+    }
+    
+    window.toggleAudio = function() {
+        if (typeof signSpeakApp !== 'undefined') signSpeakApp.toggleAudio();
+    }
+    
+    window.shareScreen = function() {
+        if (typeof signSpeakApp !== 'undefined') signSpeakApp.shareScreen();
+    }
+    
+    window.toggleSignLanguage = function() {
+        if (typeof signSpeakApp !== 'undefined') signSpeakApp.toggleSignLanguage();
+    }
+    
+    window.leaveMeeting = function() {
+        stopMeetingRealTimeUpdates();
+        if (typeof signSpeakApp !== 'undefined') signSpeakApp.leaveMeeting();
+    }
+    
+    window.sendMessage = function() {
+        if (typeof signSpeakApp !== 'undefined') signSpeakApp.sendMessage();
+    }
+    
+    window.copyRoomId = function() {
+        navigator.clipboard.writeText('{{ meeting.room_id }}').then(() => {
+            if (typeof signSpeakApp !== 'undefined') {
+                signSpeakApp.showNotification('Room ID copied to clipboard!', 'success');
+            }
+        });
+    }
+    
+    // Stop updates when leaving the page
+    window.addEventListener('beforeunload', function() {
+        stopMeetingRealTimeUpdates();
+    });
+</script>
+{% endblock %}
