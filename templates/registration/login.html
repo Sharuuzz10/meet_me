@@ -2,72 +2,117 @@
 
 {% block title %}Sign In - SignSpeak Meet{% endblock %}
 
+{% block extra_css %}
+<style>
+    body {
+        background: #ffffff !important;
+    }
+    
+    .login-container {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        background: #ffffff;
+    }
+    
+    .login-left {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 60px 40px;
+        height: 100vh;
+        display: flex;
+        align-items: center;
+    }
+    
+    .login-right {
+        padding: 60px 40px;
+        background: #ffffff;
+    }
+    
+    .feature-list li {
+        margin-bottom: 15px;
+        font-size: 1.1rem;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow fade-in">
-                <div class="card-header bg-primary text-white text-center py-4">
-                    <h3 class="mb-0"><i class="fas fa-sign-in-alt me-2"></i>Sign In</h3>
-                    <p class="mb-0 mt-2">Welcome back to SignSpeak Meet</p>
-                </div>
-                <div class="card-body p-4">
-                    <form method="post">
-                        {% csrf_token %}
-                        
-                        {% if form.errors %}
-                            <div class="alert alert-danger">
-                                <i class="fas fa-exclamation-triangle me-2"></i>
-                                Please enter a correct email address and password.
-                            </div>
-                        {% endif %}
-                        
-                        <div class="mb-3">
-                            <label for="id_username" class="form-label fw-bold">Email Address</label>
-                            <input type="email" name="username" class="form-control" id="id_username" 
-                                   placeholder="Enter your email address" required autofocus>
-                        </div>
-                        
-                        <div class="mb-4">
-                            <label for="id_password" class="form-label fw-bold">Password</label>
-                            <input type="password" name="password" class="form-control" id="id_password" 
-                                   placeholder="Enter your password" required>
-                        </div>
-
-                        <div class="d-grid gap-2">
-                            <button type="submit" class="btn btn-primary btn-lg">
-                                <i class="fas fa-sign-in-alt me-2"></i>Sign In
-                            </button>
-                        </div>
-                    </form>
-
-                    <div class="text-center mt-4">
-                        <p class="mb-3 text-muted">Or sign in with</p>
-                        <div class="d-grid gap-2">
-                            <a href="#" class="btn btn-outline-danger">
-                                <i class="fab fa-google me-2"></i>Continue with Google
-                            </a>
-                            <a href="{% url 'phone_login' %}" class="btn btn-outline-info">
-                                <i class="fas fa-phone me-2"></i>Use Phone Number
-                            </a>
-                        </div>
-                    </div>
-
-                    <hr class="my-4">
-
-                    <div class="text-center">
-                        <p class="mb-0">Don't have an account? 
-                            <a href="{% url 'signup' %}" class="text-decoration-none fw-bold">Sign Up</a>
-                        </p>
-                    </div>
+<div class="login-container">
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Left Side - Branding & Features -->
+            <div class="col-md-6 login-left">
+                <div>
+                    <h1 class="display-4 fw-bold mb-4">
+                        <i class="fas fa-hands me-3"></i>SignSpeak Meet
+                    </h1>
+                    <p class="lead mb-5">Inclusive video conferencing with sign language recognition and real-time translation.</p>
+                    
+                    <ul class="list-unstyled feature-list">
+                        <li><i class="fas fa-check-circle me-2"></i> Sign Language Detection</li>
+                        <li><i class="fas fa-check-circle me-2"></i> Real-time Translation</li>
+                        <li><i class="fas fa-check-circle me-2"></i> Live Captions</li>
+                        <li><i class="fas fa-check-circle me-2"></i> Secure & Private</li>
+                        <li><i class="fas fa-check-circle me-2"></i> Multi-language Support</li>
+                    </ul>
                 </div>
             </div>
+            
+            <!-- Right Side - Login Form -->
+            <div class="col-md-6 login-right">
+                <div class="card border-0 shadow">
+                    <div class="card-body p-5">
+                        <h3 class="card-title text-center mb-4">Sign In</h3>
+                        <p class="text-center text-muted mb-4">Welcome back to SignSpeak Meet</p>
+                        
+                        <form method="post">
+                            {% csrf_token %}
+                            
+                            {% if form.errors %}
+                                <div class="alert alert-danger">
+                                    <i class="fas fa-exclamation-triangle me-2"></i>
+                                    Please enter a correct email address and password.
+                                </div>
+                            {% endif %}
+                            
+                            <div class="mb-3">
+                                <label for="id_username" class="form-label fw-bold">Email Address</label>
+                                <input type="email" name="username" class="form-control" id="id_username" 
+                                       placeholder="Enter your email address" required autofocus>
+                            </div>
+                            
+                            <div class="mb-4">
+                                <label for="id_password" class="form-label fw-bold">Password</label>
+                                <input type="password" name="password" class="form-control" id="id_password" 
+                                       placeholder="Enter your password" required>
+                            </div>
 
-            <div class="text-center mt-4">
-                <div class="card">
-                    <div class="card-body">
-                        <h6><i class="fas fa-shield-alt me-2 text-primary"></i>Secure Login</h6>
-                        <p class="small text-muted mb-0">Your session is encrypted and secure.</p>
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="fas fa-sign-in-alt me-2"></i>Sign In
+                                </button>
+                            </div>
+                        </form>
+
+                        <div class="text-center mt-4">
+                            <p class="mb-3 text-muted">Or sign in with</p>
+                            <div class="d-grid gap-2">
+                                <a href="#" class="btn btn-outline-danger">
+                                    <i class="fab fa-google me-2"></i>Continue with Google
+                                </a>
+                                <a href="{% url 'phone_login' %}" class="btn btn-outline-info">
+                                    <i class="fas fa-phone me-2"></i>Use Phone Number
+                                </a>
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="text-center">
+                            <p class="mb-0">Don't have an account? 
+                                <a href="{% url 'signup' %}" class="text-decoration-none fw-bold">Sign Up</a>
+                            </p>
+                        </div>
                     </div>
                 </div>
             </div>

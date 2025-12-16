@@ -10,7 +10,7 @@ from .forms import MeetingRoomForm
 @login_required
 def dashboard(request):
     # Get user's meetings and pending requests
-    hosted_meetings = MeetingRoom.objects.filter(host=request.user)
+    hosted_meetings = MeetingRoom.objects.filter(host=request.user, is_active=True)
     participant_meetings = MeetingParticipant.objects.filter(user=request.user, status='approved')
     
     # Get pending requests for meetings hosted by current user
@@ -51,7 +51,7 @@ def create_meeting(request):
 
 @login_required
 def join_meeting(request, room_id):
-    meeting = get_object_or_404(MeetingRoom, room_id=room_id)
+    meeting = get_object_or_404(MeetingRoom, room_id=room_id, is_active=True)
     
     # Check if user is the host
     if meeting.host == request.user:
@@ -88,7 +88,7 @@ def join_meeting(request, room_id):
 
 @login_required
 def meeting_room(request, room_id):
-    meeting = get_object_or_404(MeetingRoom, room_id=room_id)
+    meeting = get_object_or_404(MeetingRoom, room_id=room_id, is_active=True)
     
     # Check if user can access this meeting
     if meeting.host != request.user:
