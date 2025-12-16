@@ -1,6 +1,8 @@
 from django.shortcuts import redirect
 from django.contrib import admin
 from django.urls import path, include
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib.auth import views as auth_views
 from users import views as user_views
 from video_app import views as video_views
@@ -10,15 +12,14 @@ def redirect_to_video_dashboard(request):
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('', video_views.dashboard, name='home'),  # Main video dashboard
-    path('dashboard/', redirect_to_video_dashboard, name='dashboard'),  # Redirect to home
+    path('', video_views.dashboard, name='home'),
+    path('dashboard/', redirect_to_video_dashboard, name='dashboard'),
     
-    # Authentication URLs
-    path('accounts/signup/', user_views.register, name='signup'),
-    path('accounts/login/', auth_views.LoginView.as_view(template_name='registration/login.html'), name='login'),
-    path('accounts/logout/', auth_views.LogoutView.as_view(), name='logout'),
-    
-    # User URLs
-    path('users/', include('users.urls')),
+    # Authentication URLs - include users app URLs
+    path('accounts/', include('users.urls')),
     path('video/', include('video_app.urls')),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

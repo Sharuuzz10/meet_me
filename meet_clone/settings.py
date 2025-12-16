@@ -1,3 +1,4 @@
+# Add these to your existing settings.py
 import os
 from pathlib import Path
 
@@ -7,6 +8,7 @@ SECRET_KEY = 'django-insecure-development-key-change-in-production'
 DEBUG = True
 ALLOWED_HOSTS = ['*']
 
+# Application definition
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -14,6 +16,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'channels',
     
     # Local apps
     'users',
@@ -48,6 +51,7 @@ TEMPLATES = [
     },
 ]
 
+# Database
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
@@ -55,6 +59,7 @@ DATABASES = {
     }
 }
 
+# Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
@@ -70,13 +75,20 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# Internationalization
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 
+# Static files
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Media files
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 
 # Custom user model
 AUTH_USER_MODEL = 'users.CustomUser'
@@ -85,3 +97,34 @@ AUTH_USER_MODEL = 'users.CustomUser'
 LOGIN_REDIRECT_URL = '/dashboard/'
 LOGOUT_REDIRECT_URL = '/'
 LOGIN_URL = '/accounts/login/'
+
+# Channels configuration
+ASGI_APPLICATION = 'meet_clone.asgi.application'
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels.layers.InMemoryChannelLayer',
+    },
+}
+
+# Email configuration (for OTP)
+# Add these to your settings.py
+
+# Email Configuration
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = 'smtp.gmail.com'  # For Gmail
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = 'your-email@gmail.com'  # Your email
+EMAIL_HOST_PASSWORD = 'your-app-password'  # Your app password (not regular password)
+
+# For development/testing, you can use console backend
+# EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+# Site information
+SITE_NAME = "SignSpeak Meet"
+DEFAULT_FROM_EMAIL = 'noreply@signspeakmeet.com'
+
+# Add this to your settings.py
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+# In settings.py - for development only
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
